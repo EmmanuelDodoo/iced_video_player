@@ -1,6 +1,6 @@
 use iced::{
-    Element, Task,
-    widget::{Button, Column, Container, Row, Slider, Text},
+    Task, Widget,
+    widget::{Button, Container, Slider, Text, column, row},
 };
 use iced_video_player::{Video, VideoPlayer};
 use std::time::Duration;
@@ -14,6 +14,7 @@ enum Message {
     TogglePause,
     ToggleLoop,
     Seek(f64),
+    Sub(Option<String>),
     SeekRelease,
     EndOfStream,
     NewFrame,
@@ -79,74 +80,72 @@ impl App {
                     self.position = self.video.position().as_secs_f64();
                 }
             }
+            Message::Sub(sub) => {
+                println!("{sub:?}");
+            }
         }
 
         Task::none()
     }
 
-    fn view(&self) -> Element<'_, Message> {
-        Column::new()
-            .push(
-                Container::new(
-                    VideoPlayer::new(&self.video)
-                        .width(iced::Length::Fill)
-                        .height(iced::Length::Fill)
-                        .content_fit(iced::ContentFit::Contain)
-                        .on_end_of_stream(Message::EndOfStream)
-                        .on_new_frame(Message::NewFrame),
-                )
-                .align_x(iced::Alignment::Center)
-                .align_y(iced::Alignment::Center)
+    fn view(&self) -> impl Widget<Message> {
+        let player = Container::new(
+            VideoPlayer::new(&self.video)
                 .width(iced::Length::Fill)
-                .height(iced::Length::Fill),
+                .height(iced::Length::Fill)
+                .content_fit(iced::ContentFit::Contain)
+                .on_subtitle_text(Message::Sub)
+                .on_end_of_stream(Message::EndOfStream)
+                .on_new_frame(Message::NewFrame),
+        )
+        .align_x(iced::Alignment::Center)
+        .align_y(iced::Alignment::Center)
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill);
+
+        let progress = Container::new(
+            Slider::new(
+                0.0..=self.video.duration().as_secs_f64(),
+                self.position,
+                Message::Seek,
             )
-            .push(
-                Container::new(
-                    Slider::new(
-                        0.0..=self.video.duration().as_secs_f64(),
-                        self.position,
-                        Message::Seek,
-                    )
-                    .step(0.1)
-                    .on_release(Message::SeekRelease),
-                )
-                .padding(iced::Padding::new(5.0).left(10.0).right(10.0)),
-            )
-            .push(
-                Row::new()
-                    .spacing(5)
-                    .align_y(iced::alignment::Vertical::Center)
-                    .padding(iced::Padding::new(10.0).top(0.0))
-                    .push(
-                        Button::new(Text::new(if self.video.paused() {
-                            "Play"
-                        } else {
-                            "Pause"
-                        }))
-                        .width(80.0)
-                        .on_press(Message::TogglePause),
-                    )
-                    .push(
-                        Button::new(Text::new(if self.video.looping() {
-                            "Disable Loop"
-                        } else {
-                            "Enable Loop"
-                        }))
-                        .width(120.0)
-                        .on_press(Message::ToggleLoop),
-                    )
-                    .push(
-                        Text::new(format!(
-                            "{}:{:02}s / {}:{:02}s",
-                            self.position as u64 / 60,
-                            self.position as u64 % 60,
-                            self.video.duration().as_secs() / 60,
-                            self.video.duration().as_secs() % 60,
-                        ))
-                        .width(iced::Length::Fill)
-                        .align_x(iced::alignment::Horizontal::Right),
-                    ),
-            )
-            .into()
+            .step(0.1)
+            .on_release(Message::SeekRelease),
+        )
+        .padding(iced::Padding::new(5.0).left(10.0).right(10.0));
+
+        let controls = {
+            let play = Button::new(Text::new(if self.video.paused() {
+                "Play"
+            } else {
+                "Pause"
+            }))
+            .width(80.0)
+            .on_press(Message::TogglePause);
+            let lp = Button::new(Text::new(if self.video.looping() {
+                "Disable Loop"
+            } else {
+                "Enable Loop"
+            }))
+            .width(120.0)
+            .on_press(Message::ToggleLoop);
+
+            let time = Text::new(format!(
+                "{}:{:02}s / {}:{:02}s",
+                self.position as u64 / 60,
+                self.position as u64 % 60,
+                self.video.duration().as_secs() / 60,
+                self.video.duration().as_secs() % 60,
+            ))
+            .width(iced::Length::Fill)
+            .align_x(iced::alignment::Horizontal::Right);
+
+            row!(play, lp, time)
+                .spacing(5)
+                .align_y(iced::alignment::Vertical::Center)
+                .padding(iced::Padding::new(10.0).top(0.0))
+        };
+
+        column!(player, progress, controls)
     }
 }

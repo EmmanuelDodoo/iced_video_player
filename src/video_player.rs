@@ -4,26 +4,23 @@ pub use iced::advanced::mouse::{Button, ScrollDelta, click::Kind};
 #[allow(unused_imports)]
 pub use iced::keyboard::{Key, Modifiers, key};
 use iced::{
-    Element, Event, Point,
+    Event, Point,
     advanced::{
-        self, Widget, layout, mouse,
-        widget::{self, tree},
+        self, layout, mouse,
+        widget::{self, Meta, Widget, tree},
     },
     keyboard, window,
 };
 use iced_wgpu::primitive::Renderer as PrimitiveRenderer;
 use log::error;
-use std::{f32, marker::PhantomData, sync::atomic::Ordering};
+use std::{f32, sync::atomic::Ordering};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
 
 /// Video player widget which displays the current frame of a [`Video`](crate::Video).
-pub struct VideoPlayer<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
-where
-    Renderer: PrimitiveRenderer,
-{
+pub struct VideoPlayer<'a, Message> {
     video: &'a Video,
     content_fit: iced::ContentFit,
     width: iced::Length,
@@ -34,13 +31,9 @@ where
     on_error: Option<Box<dyn Fn(&glib::Error) -> Message + 'a>>,
     on_keypress: Option<Box<dyn Fn(KeyPress) -> Option<Message> + 'a>>,
     on_click: Option<Box<dyn Fn(MouseClick) -> Option<Message> + 'a>>,
-    _phantom: PhantomData<(Theme, Renderer)>,
 }
 
-impl<'a, Message, Theme, Renderer> VideoPlayer<'a, Message, Theme, Renderer>
-where
-    Renderer: PrimitiveRenderer,
-{
+impl<'a, Message> VideoPlayer<'a, Message> {
     /// Creates a new video player widget for a given video.
     pub fn new(video: &'a Video) -> Self {
         VideoPlayer {
@@ -54,7 +47,6 @@ where
             on_error: None,
             on_keypress: None,
             on_click: None,
-            _phantom: Default::default(),
         }
     }
 
@@ -144,8 +136,9 @@ where
     }
 }
 
-impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for VideoPlayer<'_, Message, Theme, Renderer>
+impl<Message> Meta for VideoPlayer<'_, Message> {}
+
+impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer> for VideoPlayer<'_, Message>
 where
     Message: Clone,
     Renderer: PrimitiveRenderer,
@@ -165,19 +158,15 @@ where
         tree::State::new(State::new())
     }
 
-    fn layout(
-        &mut self,
-        _tree: &mut widget::Tree,
-        _renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut widget::Tree, _renderer: &Renderer, limits: &layout::Limits) {
         let (video_width, video_height) = self.video.size();
 
         // based on `Image::layout`
         let image_size = iced::Size::new(video_width as f32, video_height as f32);
         let raw_size = limits.resolve(self.width, self.height, image_size);
         let full_size = self.content_fit.fit(image_size, raw_size);
-        let final_size = iced::Size {
+
+        tree.size = iced::Size {
             width: match self.width {
                 iced::Length::Shrink => f32::min(raw_size.width, full_size.width),
                 _ => raw_size.width,
@@ -187,8 +176,6 @@ where
                 _ => raw_size.height,
             },
         };
-
-        layout::Node::new(final_size)
     }
 
     fn draw(
@@ -197,7 +184,7 @@ where
         renderer: &mut Renderer,
         _theme: &Theme,
         _style: &advanced::renderer::Style,
-        layout: advanced::Layout<'_>,
+        layout: advanced::Layout,
         _cursor: advanced::mouse::Cursor,
         _viewport: &iced::Rectangle,
     ) {
@@ -261,7 +248,7 @@ where
         &mut self,
         state: &mut widget::Tree,
         event: &iced::Event,
-        layout: advanced::Layout<'_>,
+        layout: advanced::Layout,
         cursor: advanced::mouse::Cursor,
         _renderer: &Renderer,
         shell: &mut advanced::Shell<'_, Message>,
@@ -453,7 +440,7 @@ where
     fn mouse_interaction(
         &self,
         state: &tree::Tree,
-        layout: layout::Layout<'_>,
+        layout: layout::Layout,
         cursor: mouse::Cursor,
         _viewport: &iced::Rectangle,
         _renderer: &Renderer,
@@ -469,18 +456,6 @@ where
         } else {
             mouse::Interaction::Hidden
         }
-    }
-}
-
-impl<'a, Message, Theme, Renderer> From<VideoPlayer<'a, Message, Theme, Renderer>>
-    for Element<'a, Message, Theme, Renderer>
-where
-    Message: 'a + Clone,
-    Theme: 'a,
-    Renderer: 'a + PrimitiveRenderer,
-{
-    fn from(video_player: VideoPlayer<'a, Message, Theme, Renderer>) -> Self {
-        Self::new(video_player)
     }
 }
 
